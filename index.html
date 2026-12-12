@@ -1,0 +1,1317 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#4338ca">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Juguetes CURP">
+    <link id="dynamicManifestLink" rel="manifest">
+    <link id="dynamicAppleIcon" rel="apple-touch-icon">
+    <title>Entrega de Juguetes - Escáner CURP</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Html5-QRCode Library para escaneo con cámara -->
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+            background-color: #f1f5f9;
+            padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+            overscroll-behavior-y: contain;
+        }
+        /* Ajustes personalizados para el contenedor de la cámara */
+        #reader {
+            width: 100% !important;
+            border: none !important;
+            border-radius: 1rem;
+            overflow: hidden;
+            background: #0f172a;
+        }
+        #reader video {
+            object-fit: cover !important;
+            border-radius: 1rem;
+        }
+        #reader__dashboard_section_csr span,
+        #reader__dashboard_section_swaplink {
+            display: none !important;
+        }
+        /* Animaciones suaves */
+        @keyframes pulseAlert {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.02); }
+        }
+        .animate-alert {
+            animation: pulseAlert 0.4s ease-in-out 2;
+        }
+    </style>
+</head>
+<body class="text-slate-900 min-h-screen flex flex-col pb-20">
+
+    <!-- ENCABEZADO SUPERIOR DE ALTO CONTRASTE -->
+    <header class="bg-indigo-700 text-white shadow-lg sticky top-0 z-30" style="padding-top: env(safe-area-inset-top);">
+        <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <div class="bg-white/20 p-2 rounded-xl backdrop-blur-sm shrink-0">
+                    <i data-lucide="gift" class="w-6 h-6 text-amber-300"></i>
+                </div>
+                <div class="truncate">
+                    <h1 class="font-extrabold text-lg leading-tight tracking-tight truncate">Entrega de Juguetes</h1>
+                    <p class="text-xs text-indigo-200 font-medium truncate">App Móvil • Control por CURP</p>
+                </div>
+            </div>
+            
+            <!-- Contadores rápidos y botón instalar en celular -->
+            <div class="flex items-center gap-2 shrink-0">
+                <button type="button" id="headerInstallBtn" onclick="handleInstallClick()"
+                    class="bg-amber-400 hover:bg-amber-300 active:bg-amber-500 text-slate-950 text-xs font-black px-2.5 py-2 rounded-xl flex items-center gap-1 shadow transition">
+                    <i data-lucide="smartphone" class="w-4 h-4"></i>
+                    <span id="headerInstallText">Instalar</span>
+                </button>
+                <div class="bg-indigo-800/80 border border-indigo-500/40 px-3 py-1.5 rounded-xl text-right">
+                    <span class="block text-[10px] uppercase tracking-wider text-indigo-200 font-bold">Entregados</span>
+                    <span id="headerTotalJuguetes" class="font-black text-base text-amber-300 leading-none">0</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- BANNER / TARJETA PARA INSTALAR EN CELULAR -->
+    <div id="installBannerCard" class="max-w-3xl w-full mx-auto px-4 pt-3">
+        <div class="bg-gradient-to-r from-indigo-900 to-indigo-800 text-white p-3.5 rounded-2xl shadow-md border border-indigo-500/40 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+                <div class="bg-amber-400 text-slate-950 p-2.5 rounded-xl shrink-0">
+                    <i data-lucide="download-cloud" class="w-5 h-5"></i>
+                </div>
+                <div class="min-w-0">
+                    <p class="font-extrabold text-xs sm:text-sm leading-snug">Usa esta app directo en tu celular</p>
+                    <p class="text-[11px] text-indigo-200 leading-tight mt-0.5">Guárdala en tu pantalla de inicio sin ocupar espacio de tienda.</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" onclick="openInstallGuideModal()"
+                    class="bg-white text-indigo-900 hover:bg-indigo-50 font-extrabold text-xs px-3 py-2 rounded-xl shadow-sm transition">
+                    Cómo instalar
+                </button>
+                <button type="button" onclick="dismissInstallBanner()" aria-label="Cerrar aviso"
+                    class="p-1.5 text-indigo-200 hover:text-white rounded-lg">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- CONTENEDOR PRINCIPAL -->
+    <main class="flex-1 max-w-3xl w-full mx-auto px-4 pt-4">
+
+        <!-- VISTA 1: ESCÁNER Y REGISTRO -->
+        <section id="viewScanner" class="space-y-4">
+            
+            <!-- MODO DE REGISTRO RÁPIDO (AUTO-GUARDADO) -->
+            <div class="bg-white p-3.5 rounded-2xl shadow-sm border border-slate-200 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="bg-emerald-100 text-emerald-700 p-2 rounded-xl">
+                        <i data-lucide="zap" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <p class="font-bold text-sm text-slate-800">Registro Automático (Fila Rápida)</p>
+                        <p class="text-xs text-slate-500">Guarda 1 juguete al instante si es nuevo</p>
+                    </div>
+                </div>
+                <label class="relative inline-flex items-center cursor-pointer">
+                    <input type="checkbox" id="autoRegisterToggle" class="sr-only peer">
+                    <div class="w-12 h-7 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:bg-emerald-600"></div>
+                </label>
+            </div>
+
+            <!-- SECCIÓN DE CÁMARA QR -->
+            <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="font-bold text-slate-800 flex items-center gap-2 text-base">
+                        <i data-lucide="qr-code" class="w-5 h-5 text-indigo-600"></i>
+                        Escanear Código QR de CURP
+                    </h2>
+                    <button id="toggleCameraBtn" onclick="toggleCamera()" class="bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5 shadow-sm transition">
+                        <i data-lucide="camera" class="w-4 h-4"></i>
+                        <span id="cameraBtnText">Activar Cámara</span>
+                    </button>
+                </div>
+
+                <!-- Contenedor del visor QR -->
+                <div id="cameraWrapper" class="hidden relative">
+                    <div id="reader" class="w-full min-h-[250px] shadow-inner"></div>
+                    <div class="mt-2 flex items-center justify-between text-xs text-slate-500 px-1">
+                        <span>Apunta al código QR de la constancia CURP</span>
+                        <button onclick="switchCamera()" id="switchCamBtn" class="text-indigo-600 font-bold underline hidden">Cambiar cámara</button>
+                    </div>
+                </div>
+
+                <!-- Estado inicial de cámara apagada -->
+                <div id="cameraPlaceholder" onclick="toggleCamera()" class="cursor-pointer bg-slate-100 hover:bg-slate-200/70 border-2 border-dashed border-slate-300 rounded-2xl p-6 text-center transition">
+                    <div class="bg-white w-12 h-12 rounded-full flex items-center justify-center mx-auto mb-2 shadow-sm text-indigo-600">
+                        <i data-lucide="scan-line" class="w-6 h-6"></i>
+                    </div>
+                    <p class="font-bold text-slate-700 text-sm">Toca aquí para abrir el escáner QR</p>
+                    <p class="text-xs text-slate-500 mt-1">Extrae automáticamente CURP, Nombre, Edad y Estado</p>
+                </div>
+            </div>
+
+            <!-- FORMULARIO DE CAPTURA / VALIDACIÓN MANUAL -->
+            <form id="registrationForm" onsubmit="handleFormSubmit(event)" class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <h2 class="font-bold text-slate-800 flex items-center gap-2 text-base">
+                        <i data-lucide="user-check" class="w-5 h-5 text-indigo-600"></i>
+                        Datos del Beneficiario
+                    </h2>
+                    <button type="button" onclick="clearForm()" class="text-xs font-semibold text-slate-500 hover:text-rose-600 px-2 py-1 rounded-lg hover:bg-slate-100 transition">
+                        Limpiar campos
+                    </button>
+                </div>
+
+                <!-- Campo CURP con búsqueda instantánea -->
+                <div>
+                    <label for="curpInput" class="block text-xs font-extrabold uppercase tracking-wider text-slate-600 mb-1">
+                        CURP (18 caracteres) *
+                    </label>
+                    <div class="relative">
+                        <input type="text" id="curpInput" maxlength="18" required autocomplete="off"
+                            placeholder="Ej. ABCD150510HCHRRR01"
+                            oninput="handleCurpInput(this.value)"
+                            class="w-full uppercase font-mono text-lg font-bold tracking-wider px-4 py-3 bg-slate-50 border-2 border-slate-300 rounded-xl focus:border-indigo-600 focus:bg-white focus:outline-none transition">
+                        <span id="curpCounter" class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400 bg-white px-1.5 py-0.5 rounded">0/18</span>
+                    </div>
+                    <p id="curpStatusMsg" class="text-xs mt-1.5 font-medium text-slate-500">Escribe o escanea la CURP para verificar al instante.</p>
+                </div>
+
+                <!-- Nombres y Apellidos -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label for="nombresInput" class="block text-xs font-bold text-slate-600 mb-1">Nombre(s)</label>
+                        <input type="text" id="nombresInput" placeholder="Ej. MATEO"
+                            class="w-full uppercase text-sm font-semibold px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:border-indigo-600 focus:bg-white focus:outline-none">
+                    </div>
+                    <div>
+                        <label for="apellidosInput" class="block text-xs font-bold text-slate-600 mb-1">Apellidos</label>
+                        <input type="text" id="apellidosInput" placeholder="Ej. HERNANDEZ LOPEZ"
+                            class="w-full uppercase text-sm font-semibold px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:border-indigo-600 focus:bg-white focus:outline-none">
+                    </div>
+                </div>
+
+                <!-- Datos calculados automáticamente de la CURP -->
+                <div class="grid grid-cols-3 gap-2.5 bg-slate-50 p-3 rounded-xl border border-slate-200/80">
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-500 uppercase">Edad</label>
+                        <input type="text" id="edadInput" readonly placeholder="--"
+                            class="w-full bg-transparent font-extrabold text-slate-800 text-sm focus:outline-none mt-0.5">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-500 uppercase">Sexo</label>
+                        <input type="text" id="sexoInput" readonly placeholder="--"
+                            class="w-full bg-transparent font-extrabold text-slate-800 text-sm focus:outline-none mt-0.5">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-500 uppercase">Estado</label>
+                        <input type="text" id="estadoInput" readonly placeholder="--"
+                            class="w-full bg-transparent font-extrabold text-slate-800 text-sm focus:outline-none mt-0.5 truncate">
+                    </div>
+                </div>
+
+                <!-- Cantidad de juguetes y Notas -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+                    <div>
+                        <label for="cantidadInput" class="block text-xs font-bold text-slate-600 mb-1">Juguetes a entregar</label>
+                        <div class="flex items-center border border-slate-300 rounded-xl overflow-hidden bg-slate-50">
+                            <button type="button" onclick="adjustQty(-1)" class="px-3.5 py-2.5 bg-slate-200 hover:bg-slate-300 font-black text-slate-700 active:bg-slate-400">-</button>
+                            <input type="number" id="cantidadInput" value="1" min="1" max="20" required
+                                class="w-full text-center font-extrabold text-base bg-transparent focus:outline-none">
+                            <button type="button" onclick="adjustQty(1)" class="px-3.5 py-2.5 bg-slate-200 hover:bg-slate-300 font-black text-slate-700 active:bg-slate-400">+</button>
+                        </div>
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label for="notasInput" class="block text-xs font-bold text-slate-600 mb-1">Notas / Tipo de Juguete (Opcional)</label>
+                        <input type="text" id="notasInput" placeholder="Ej. Pelota, Muñeca, Edad 5-7..."
+                            class="w-full text-sm px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:border-indigo-600 focus:bg-white focus:outline-none">
+                    </div>
+                </div>
+
+                <!-- Botón Principal de Registro -->
+                <button type="submit" id="submitBtn"
+                    class="w-full bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-extrabold text-base py-4 px-6 rounded-2xl shadow-md shadow-emerald-600/20 flex items-center justify-center gap-2 transition transform active:scale-[0.99]">
+                    <i data-lucide="check-circle-2" class="w-6 h-6"></i>
+                    <span>CONFIRMAR Y ENTREGAR JUGUETE</span>
+                </button>
+            </form>
+        </section>
+
+        <!-- VISTA 2: HISTORIAL, ESTADÍSTICAS Y EXPORTACIÓN -->
+        <section id="viewHistory" class="hidden space-y-4">
+            
+            <!-- Tarjetas de Resumen -->
+            <div class="grid grid-cols-2 gap-3">
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
+                    <div class="flex items-center gap-2 text-indigo-600 mb-1">
+                        <i data-lucide="users" class="w-4 h-4"></i>
+                        <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Niños Registrados</span>
+                    </div>
+                    <p id="statTotalPersonas" class="text-3xl font-black text-slate-900">0</p>
+                </div>
+                <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
+                    <div class="flex items-center gap-2 text-amber-600 mb-1">
+                        <i data-lucide="gift" class="w-4 h-4"></i>
+                        <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Total Juguetes</span>
+                    </div>
+                    <p id="statTotalJuguetes" class="text-3xl font-black text-slate-900">0</p>
+                </div>
+            </div>
+
+            <!-- Herramientas de Exportación y Respaldo -->
+            <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 space-y-3">
+                <h3 class="font-bold text-sm text-slate-800 flex items-center gap-2">
+                    <i data-lucide="database" class="w-4 h-4 text-indigo-600"></i>
+                    Exportar y Respaldar Datos del Evento
+                </h3>
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    <button onclick="exportToCSV()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 shadow-sm transition">
+                        <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+                        Descargar Excel (CSV)
+                    </button>
+                    <button onclick="exportToJSON()" class="bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 shadow-sm transition">
+                        <i data-lucide="download" class="w-4 h-4"></i>
+                        Respaldo JSON
+                    </button>
+                    <label class="col-span-2 sm:col-span-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-bold text-xs py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 cursor-pointer transition">
+                        <i data-lucide="upload" class="w-4 h-4"></i>
+                        Importar JSON
+                        <input type="file" id="importJsonInput" accept=".json" onchange="importFromJSON(event)" class="hidden">
+                    </label>
+                </div>
+            </div>
+
+            <!-- Buscador y Lista de Registros -->
+            <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 space-y-3">
+                <div class="flex items-center justify-between">
+                    <h3 class="font-bold text-base text-slate-800">Historial de Entregas</h3>
+                    <button onclick="openResetModal()" class="text-xs font-bold text-rose-600 hover:bg-rose-50 px-2.5 py-1.5 rounded-lg flex items-center gap-1 transition">
+                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        Reiniciar Evento
+                    </button>
+                </div>
+
+                <!-- Barra de búsqueda -->
+                <div class="relative">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                    <input type="text" id="searchHistoryInput" oninput="renderHistoryList()"
+                        placeholder="Buscar por CURP o nombre..."
+                        class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:border-indigo-600 focus:bg-white focus:outline-none">
+                </div>
+
+                <!-- Contenedor de tarjetas de historial -->
+                <div id="historyListContainer" class="divide-y divide-slate-100 max-h-[55vh] overflow-y-auto">
+                    <!-- Se llena dinámicamente -->
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- BARRA DE NAVEGACIÓN INFERIOR (MOBILE-FIRST) -->
+    <nav class="fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 shadow-[0_-4px_12px_rgba(0,0,0,0.05)] z-30" style="padding-bottom: env(safe-area-inset-bottom);">
+        <div class="max-w-3xl mx-auto grid grid-cols-2">
+            <button id="navScannerBtn" onclick="switchTab('scanner')" class="py-3 flex flex-col items-center justify-center gap-1 text-indigo-700 font-extrabold border-t-2 border-indigo-700 bg-indigo-50/50">
+                <i data-lucide="qr-code" class="w-5 h-5"></i>
+                <span class="text-xs">Escanear / Registrar</span>
+            </button>
+            <button id="navHistoryBtn" onclick="switchTab('history')" class="py-3 flex flex-col items-center justify-center gap-1 text-slate-500 font-semibold border-t-2 border-transparent hover:text-slate-800">
+                <div class="relative">
+                    <i data-lucide="clipboard-list" class="w-5 h-5"></i>
+                    <span id="navBadgeCount" class="absolute -top-1.5 -right-2.5 bg-indigo-600 text-white text-[10px] font-black px-1.5 rounded-full">0</span>
+                </div>
+                <span class="text-xs">Historial y Reporte</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- MODAL DE ALERTA CRÍTICA: PERSONA YA REGISTRADA (DUPLICADO) -->
+    <div id="duplicateModal" class="fixed inset-0 bg-slate-900/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-md rounded-3xl overflow-hidden shadow-2xl border-4 border-rose-600 animate-alert">
+            <!-- Cabecera Roja -->
+            <div class="bg-rose-600 text-white p-5 text-center">
+                <div class="bg-white/20 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-2">
+                    <i data-lucide="octagon-alert" class="w-10 h-10 text-white"></i>
+                </div>
+                <h2 class="text-2xl font-black tracking-tight uppercase">¡YA PASÓ POR SU JUGUETE!</h2>
+                <p class="text-rose-100 text-sm font-semibold mt-0.5">Esta CURP ya fue registrada anteriormente</p>
+            </div>
+
+            <!-- Detalles del registro previo -->
+            <div class="p-5 space-y-3 bg-rose-50/50">
+                <div class="bg-white p-3.5 rounded-2xl border border-rose-200 space-y-2">
+                    <div>
+                        <span class="text-[11px] font-bold uppercase text-slate-400 block">CURP Detectada</span>
+                        <span id="dupCurp" class="font-mono font-black text-base text-slate-900"></span>
+                    </div>
+                    <div>
+                        <span class="text-[11px] font-bold uppercase text-slate-400 block">Nombre Registrado</span>
+                        <span id="dupNombre" class="font-extrabold text-sm text-slate-800"></span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2 pt-1 border-t border-slate-100">
+                        <div>
+                            <span class="text-[11px] font-bold uppercase text-slate-400 block">Hora de Entrega</span>
+                            <span id="dupHora" class="font-black text-sm text-rose-600"></span>
+                        </div>
+                        <div>
+                            <span class="text-[11px] font-bold uppercase text-slate-400 block">Cantidad Entregada</span>
+                            <span id="dupCantidad" class="font-black text-sm text-slate-800"></span>
+                        </div>
+                    </div>
+                    <div id="dupNotasWrapper" class="hidden pt-1 border-t border-slate-100">
+                        <span class="text-[11px] font-bold uppercase text-slate-400 block">Notas</span>
+                        <span id="dupNotas" class="text-xs font-medium text-slate-600"></span>
+                    </div>
+                </div>
+
+                <!-- Botones de acción -->
+                <div class="space-y-2 pt-2">
+                    <button onclick="closeDuplicateModal()" class="w-full bg-rose-600 hover:bg-rose-700 active:bg-rose-800 text-white font-black py-3.5 px-4 rounded-2xl text-base shadow-lg transition">
+                        ENTENDIDO, NO ENTREGAR
+                    </button>
+                    <button onclick="allowOverrideDuplicate()" class="w-full bg-transparent hover:bg-slate-200/70 text-slate-500 font-bold py-2 px-4 rounded-xl text-xs transition">
+                        Autorizar entrega adicional (Excepción)
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL DE CONFIRMACIÓN PARA REINICIAR EVENTO -->
+    <div id="resetModal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-sm rounded-3xl p-6 shadow-2xl space-y-4">
+            <div class="flex items-center gap-3 text-rose-600">
+                <div class="bg-rose-100 p-2.5 rounded-2xl">
+                    <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+                </div>
+                <h3 class="font-black text-lg text-slate-900">¿Borrar todos los registros?</h3>
+            </div>
+            <p class="text-sm text-slate-600 leading-relaxed">
+                Esta acción eliminará permanentemente toda la lista de entregas guardada en este dispositivo. Te recomendamos descargar el Excel antes de continuar.
+            </p>
+            <div class="flex gap-2 pt-2">
+                <button onclick="closeResetModal()" class="flex-1 py-3 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-sm">
+                    Cancelar
+                </button>
+                <button onclick="confirmResetEvent()" class="flex-1 py-3 px-4 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-sm">
+                    Sí, Borrar Todo
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- NOTIFICACIÓN TOAST FLOTANTE -->
+    <div id="toastNotification" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 hidden transition-all duration-300">
+        <div id="toastInner" class="bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-xl flex items-center gap-2.5 text-sm font-bold border border-white/10">
+    <!-- MODAL GUÍA PARA INSTALAR / AGREGAR A PANTALLA DE INICIO EN CELULAR -->
+    <div id="installGuideModal" class="fixed inset-0 bg-slate-900/75 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-md rounded-3xl p-6 shadow-2xl space-y-4 max-h-[88vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div class="flex items-center gap-2.5">
+                    <div class="bg-indigo-100 text-indigo-700 p-2 rounded-xl">
+                        <i data-lucide="smartphone" class="w-5 h-5"></i>
+                    </div>
+                    <h3 class="font-black text-base text-slate-900">Agregar a Pantalla de Inicio</h3>
+                </div>
+                <button type="button" onclick="closeInstallGuideModal()" class="p-1.5 text-slate-400 hover:text-slate-700 rounded-xl">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div id="nativeInstallActionBox" class="hidden bg-emerald-50 border border-emerald-200 p-3.5 rounded-2xl space-y-2">
+                <p class="text-xs font-bold text-emerald-900">Tu navegador soporta instalación directa en un toque:</p>
+                <button type="button" onclick="triggerNativeInstallPrompt()"
+                    class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-black text-sm py-3 px-4 rounded-xl shadow flex items-center justify-center gap-2">
+                    <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                    Instalar App Ahora
+                </button>
+            </div>
+
+            <div class="space-y-3 text-xs text-slate-700">
+                <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 space-y-1.5">
+                    <p class="font-extrabold text-slate-900 text-sm flex items-center gap-1.5">
+                        <span>🤖</span> Android (Google Chrome)
+                    </p>
+                    <ol class="list-decimal list-inside space-y-1 font-medium">
+                        <li>Toca el menú de <strong>tres puntos (⋮)</strong> arriba a la derecha.</li>
+                        <li>Selecciona <strong>"Agregar a pantalla principal"</strong> o <strong>"Instalar aplicación"</strong>.</li>
+                        <li>Confirma tocando <strong>Instalar</strong> o <strong>Agregar</strong>.</li>
+                    </ol>
+                </div>
+
+                <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 space-y-1.5">
+                    <p class="font-extrabold text-slate-900 text-sm flex items-center gap-1.5">
+                        <span>🍎</span> iPhone / iPad (Safari)
+                    </p>
+                    <ol class="list-decimal list-inside space-y-1 font-medium">
+                        <li>Abre esta página en <strong>Safari</strong> y toca el botón <strong>Compartir</strong> (cuadro con flecha hacia arriba).</li>
+                        <li>Desplázate y elige <strong>"Agregar a inicio"</strong>.</li>
+                        <li>Toca <strong>Agregar</strong> arriba a la derecha.</li>
+                    </ol>
+                </div>
+
+                <div class="bg-amber-50 border border-amber-200 p-3 rounded-2xl text-[11px] text-amber-900 font-semibold">
+                    💾 <strong>Tus datos quedan guardados aquí:</strong> Todo el historial de CURP y juguetes se guarda automáticamente en la memoria de este navegador/celular. Al terminar el evento, descarga el archivo <strong>CSV (Excel)</strong> o <strong>JSON</strong> como respaldo.
+                </div>
+            </div>
+
+            <button type="button" onclick="closeInstallGuideModal()"
+                class="w-full bg-indigo-700 hover:bg-indigo-800 text-white font-extrabold py-3 px-4 rounded-2xl text-sm transition">
+                Entendido
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // =========================================================================
+        // ESTADO GLOBAL Y CONSTANTES
+        // =========================================================================
+        const STORAGE_KEY = 'evento_juguetes_curp_db_v1';
+        const INSTALL_DISMISSED_KEY = 'evento_juguetes_install_dismissed_v1';
+        let registros = []; // Array de objetos: { curp, nombres, apellidos, edad, sexo, estado, cantidad, notas, timestamp, fechaFormateada }
+        let html5QrCode = null;
+        let isScanning = false;
+        let availableCameras = [];
+        let currentCameraIndex = 0;
+        let lastScannedCode = '';
+        let lastScanTime = 0;
+        let currentDuplicateRecord = null;
+        let deferredInstallPrompt = null;
+
+        // Mapa oficial de entidades federativas de México según clave CURP
+        const ESTADOS_CURP = {
+            'AS': 'Aguascalientes', 'BC': 'Baja California', 'BS': 'Baja California Sur',
+            'CC': 'Campeche', 'CL': 'Coahuila', 'CM': 'Colima', 'CS': 'Chiapas',
+            'CH': 'Chihuahua', 'DF': 'Ciudad de México', 'DG': 'Durango',
+            'GT': 'Guanajuato', 'GR': 'Guerrero', 'HG': 'Hidalgo', 'JC': 'Jalisco',
+            'MC': 'Estado de México', 'MN': 'Michoacán', 'MS': 'Morelos', 'NT': 'Nayarit',
+            'NL': 'Nuevo León', 'OC': 'Oaxaca', 'PL': 'Puebla', 'QT': 'Querétaro',
+            'QR': 'Quintana Roo', 'SP': 'San Luis Potosí', 'SL': 'Sinaloa', 'SR': 'Sonora',
+            'TC': 'Tabasco', 'TS': 'Tamaulipas', 'TL': 'Tlaxcala', 'VZ': 'Veracruz',
+            'YN': 'Yucatán', 'ZS': 'Zacatecas', 'NE': 'Nacido en el Extranjero'
+        };
+
+        // =========================================================================
+        // INICIALIZACIÓN
+        // =========================================================================
+        document.addEventListener('DOMContentLoaded', () => {
+            setupMobilePwaSupport();
+            lucide.createIcons();
+            loadFromStorage();
+            updateAllCounters();
+            renderHistoryList();
+            refreshInstallUiState();
+        });
+
+        // Configura manifiesto dinámico, icono móvil y Service Worker en un solo archivo HTML
+        function setupMobilePwaSupport() {
+            const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="42" fill="#4338ca"/><rect x="44" y="86" width="104" height="68" rx="12" fill="#fbbf24"/><rect x="38" y="66" width="116" height="24" rx="8" fill="#fef08a"/><rect x="88" y="66" width="16" height="88" fill="#dc2626"/><path d="M96 66 C76 42, 52 46, 56 64 C58 72, 78 68, 96 66 Z" fill="#ef4444"/><path d="M96 66 C116 42, 140 46, 136 64 C134 72, 114 68, 96 66 Z" fill="#ef4444"/></svg>`;
+            const iconDataUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgIcon);
+
+            const appleIconEl = document.getElementById('dynamicAppleIcon');
+            if (appleIconEl) appleIconEl.href = iconDataUrl;
+
+            const manifestObj = {
+                name: 'Entrega de Juguetes - Escáner CURP',
+                short_name: 'Juguetes CURP',
+                description: 'Control de entrega de juguetes por escaneo QR de CURP con detección de duplicados.',
+                start_url: window.location.href,
+                scope: './',
+                display: 'standalone',
+                orientation: 'portrait',
+                background_color: '#f1f5f9',
+                theme_color: '#4338ca',
+                icons: [
+                    {
+                        src: iconDataUrl,
+                        sizes: '192x192 512x512',
+                        type: 'image/svg+xml',
+                        purpose: 'any maskable'
+                    }
+                ]
+            };
+
+            try {
+                const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+                const manifestUrl = URL.createObjectURL(manifestBlob);
+                const manifestLink = document.getElementById('dynamicManifestLink');
+                if (manifestLink) manifestLink.href = manifestUrl;
+            } catch (e) {
+                console.warn('No se pudo asignar manifiesto dinámico:', e);
+            }
+
+            if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
+                const swCode = `
+                    const CACHE_NAME = 'juguetes-curp-pwa-v1';
+                    self.addEventListener('install', (event) => {
+                        self.skipWaiting();
+                    });
+                    self.addEventListener('activate', (event) => {
+                        event.waitUntil(self.clients.claim());
+                    });
+                    self.addEventListener('fetch', (event) => {
+                        if (event.request.method !== 'GET') return;
+                        event.respondWith(
+                            fetch(event.request).then((response) => {
+                                const copy = response.clone();
+                                caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)).catch(() => {});
+                                return response;
+                            }).catch(() => caches.match(event.request))
+                        );
+                    });
+                `;
+                try {
+                    const swBlob = new Blob([swCode], { type: 'application/javascript' });
+                    const swUrl = URL.createObjectURL(swBlob);
+                    navigator.serviceWorker.register(swUrl).catch(() => {});
+                } catch (e) {
+                    console.warn('Service worker no registrado:', e);
+                }
+            }
+        }
+
+        // Capturar evento nativo de instalación en Android/Chrome/Edge
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredInstallPrompt = e;
+            refreshInstallUiState();
+        });
+
+        window.addEventListener('appinstalled', () => {
+            deferredInstallPrompt = null;
+            refreshInstallUiState();
+            showToast('App agregada a tu celular', 'success');
+        });
+
+        function isRunningAsStandaloneApp() {
+            return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+        }
+
+        function refreshInstallUiState() {
+            const bannerCard = document.getElementById('installBannerCard');
+            const headerBtnText = document.getElementById('headerInstallText');
+            const nativeBox = document.getElementById('nativeInstallActionBox');
+
+            if (isRunningAsStandaloneApp()) {
+                if (bannerCard) bannerCard.classList.add('hidden');
+                if (headerBtnText) headerBtnText.textContent = 'App Lista';
+                if (nativeBox) nativeBox.classList.add('hidden');
+                return;
+            }
+
+            const dismissed = localStorage.getItem(INSTALL_DISMISSED_KEY) === '1';
+            if (bannerCard) {
+                if (dismissed && !deferredInstallPrompt) {
+                    bannerCard.classList.add('hidden');
+                } else {
+                    bannerCard.classList.remove('hidden');
+                }
+            }
+
+            if (headerBtnText) {
+                headerBtnText.textContent = deferredInstallPrompt ? 'Instalar App' : 'Instalar';
+            }
+
+            if (nativeBox) {
+                if (deferredInstallPrompt) nativeBox.classList.remove('hidden');
+                else nativeBox.classList.add('hidden');
+            }
+        }
+
+        function handleInstallClick() {
+            if (deferredInstallPrompt) {
+                triggerNativeInstallPrompt();
+            } else {
+                openInstallGuideModal();
+            }
+        }
+
+        async function triggerNativeInstallPrompt() {
+            if (!deferredInstallPrompt) {
+                openInstallGuideModal();
+                return;
+            }
+            deferredInstallPrompt.prompt();
+            const choiceResult = await deferredInstallPrompt.userChoice;
+            deferredInstallPrompt = null;
+            refreshInstallUiState();
+            if (choiceResult && choiceResult.outcome === 'accepted') {
+                showToast('Instalando en tu celular...', 'success');
+            }
+        }
+
+        function openInstallGuideModal() {
+            refreshInstallUiState();
+            document.getElementById('installGuideModal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeInstallGuideModal() {
+            document.getElementById('installGuideModal').classList.add('hidden');
+        }
+
+        function dismissInstallBanner() {
+            localStorage.setItem(INSTALL_DISMISSED_KEY, '1');
+            refreshInstallUiState();
+        }
+
+        function loadFromStorage() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    registros = JSON.parse(raw);
+                }
+            } catch (e) {
+                console.error('Error cargando base de datos local:', e);
+                registros = [];
+            }
+        }
+
+        function saveToStorage() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(registros));
+                updateAllCounters();
+            } catch (e) {
+                showToast('Error al guardar en memoria local', 'error');
+            }
+        }
+
+        // =========================================================================
+        // SINTETIZADOR DE SONIDOS (WEB AUDIO API - SIN ARCHIVOS EXTERNOS)
+        // =========================================================================
+        function playSound(type) {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                const ctx = new AudioCtx();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+
+                const now = ctx.currentTime;
+
+                if (type === 'success') {
+                    // Tono agradable ascendente (éxito)
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(587.33, now); // D5
+                    osc.frequency.setValueAtTime(880, now + 0.1); // A5
+                    gain.gain.setValueAtTime(0.25, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+                    osc.start(now);
+                    osc.stop(now + 0.3);
+                } else if (type === 'duplicate') {
+                    // Alarma grave doble (advertencia de duplicado)
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(190, now);
+                    osc.frequency.setValueAtTime(140, now + 0.18);
+                    gain.gain.setValueAtTime(0.35, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.45);
+                    osc.start(now);
+                    osc.stop(now + 0.45);
+                }
+            } catch (e) {
+                // Ignorar si el navegador bloquea audio sin interacción previa
+            }
+        }
+
+        // =========================================================================
+        // ESCÁNER QR CON CÁMARA (HTML5-QRCODE)
+        // =========================================================================
+        async function toggleCamera() {
+            if (isScanning) {
+                await stopCamera();
+            } else {
+                await startCamera();
+            }
+        }
+
+        async function startCamera() {
+            const wrapper = document.getElementById('cameraWrapper');
+            const placeholder = document.getElementById('cameraPlaceholder');
+            const btnText = document.getElementById('cameraBtnText');
+            const toggleBtn = document.getElementById('toggleCameraBtn');
+
+            try {
+                if (!html5QrCode) {
+                    html5QrCode = new Html5Qrcode("reader");
+                }
+
+                // Obtener cámaras disponibles
+                availableCameras = await Html5Qrcode.getCameras();
+                if (!availableCameras || availableCameras.length === 0) {
+                    showToast('No se detectó cámara en este dispositivo', 'error');
+                    return;
+                }
+
+                // Preferir cámara trasera por defecto
+                if (currentCameraIndex === 0 && availableCameras.length > 1) {
+                    const backCamIdx = availableCameras.findIndex(c =>
+                        c.label.toLowerCase().includes('back') ||
+                        c.label.toLowerCase().includes('trasera') ||
+                        c.label.toLowerCase().includes('environment')
+                    );
+                    if (backCamIdx !== -1) currentCameraIndex = backCamIdx;
+                }
+
+                if (availableCameras.length > 1) {
+                    document.getElementById('switchCamBtn').classList.remove('hidden');
+                }
+
+                wrapper.classList.remove('hidden');
+                placeholder.classList.add('hidden');
+
+                const config = {
+                    fps: 12,
+                    qrbox: { width: 240, height: 240 },
+                    aspectRatio: 1.0
+                };
+
+                await html5QrCode.start(
+                    availableCameras[currentCameraIndex].id,
+                    config,
+                    onQrScanSuccess,
+                    () => {} // Ignorar errores de frame vacío
+                );
+
+                isScanning = true;
+                btnText.textContent = 'Apagar Cámara';
+                toggleBtn.classList.replace('bg-indigo-600', 'bg-rose-600');
+                toggleBtn.classList.replace('hover:bg-indigo-700', 'hover:bg-rose-700');
+
+            } catch (err) {
+                console.error('Error iniciando cámara:', err);
+                wrapper.classList.add('hidden');
+                placeholder.classList.remove('hidden');
+                showToast('Permiso de cámara denegado o no disponible', 'error');
+            }
+        }
+
+        async function stopCamera() {
+            if (html5QrCode && isScanning) {
+                try {
+                    await html5QrCode.stop();
+                } catch (e) {
+                    console.warn(e);
+                }
+            }
+            isScanning = false;
+            document.getElementById('cameraWrapper').classList.add('hidden');
+            document.getElementById('cameraPlaceholder').classList.remove('hidden');
+            document.getElementById('cameraBtnText').textContent = 'Activar Cámara';
+            const toggleBtn = document.getElementById('toggleCameraBtn');
+            toggleBtn.classList.replace('bg-rose-600', 'bg-indigo-600');
+            toggleBtn.classList.replace('hover:bg-rose-700', 'hover:bg-indigo-700');
+        }
+
+        async function switchCamera() {
+            if (availableCameras.length <= 1) return;
+            currentCameraIndex = (currentCameraIndex + 1) % availableCameras.length;
+            await stopCamera();
+            await startCamera();
+        }
+
+        // Procesar texto leído del código QR de la CURP
+        function onQrScanSuccess(decodedText) {
+            const now = Date.now();
+            // Evitar lecturas repetidas en menos de 2.5 segundos del mismo código
+            if (decodedText === lastScannedCode && (now - lastScanTime) < 2500) {
+                return;
+            }
+            lastScannedCode = decodedText;
+            lastScanTime = now;
+
+            // Vibración háptica si el celular lo soporta
+            if (navigator.vibrate) navigator.vibrate(100);
+
+            processQrPayload(decodedText);
+        }
+
+        // =========================================================================
+        // PARSEO INTELIGENTE DE QR CURP Y ESTRUCTURA DE 18 CARACTERES
+        // =========================================================================
+        function processQrPayload(rawText) {
+            const cleanText = rawText.trim();
+            // Regex oficial de CURP de 18 caracteres
+            const curpRegex = /[A-Z]{4}\d{6}[HMX][A-Z]{2}[A-Z]{3}[A-Z0-9]\d/i;
+            const match = cleanText.toUpperCase().match(curpRegex);
+
+            if (!match) {
+                showToast('El código QR no contiene una CURP válida', 'error');
+                return;
+            }
+
+            const curp = match[0].toUpperCase();
+            let extractedNombres = '';
+            let extractedApellidos = '';
+
+            // Intentar extraer nombres y apellidos si vienen separados por pipes (|) o saltos de línea
+            // Formato común RENAPO QR: CURP|Apellido1|Apellido2|Nombre(s)|Sexo|FechaNac|Entidad|...
+            if (cleanText.includes('|')) {
+                const parts = cleanText.split('|').map(p => p.trim());
+                if (parts.length >= 4) {
+                    const ap1 = parts[1] || '';
+                    const ap2 = parts[2] || '';
+                    const nom = parts[3] || '';
+                    if (nom && isNaN(Date.parse(nom))) {
+                        extractedNombres = nom.toUpperCase();
+                        extractedApellidos = `${ap1} ${ap2}`.trim().toUpperCase();
+                    }
+                }
+            } else if (cleanText.includes('\n')) {
+                const lines = cleanText.split('\n').map(l => l.trim()).filter(Boolean);
+                if (lines.length >= 3) {
+                    // Buscar líneas de texto que no sean la CURP ni fechas
+                    const textLines = lines.filter(l => !curpRegex.test(l) && !/^\d{2}\/\d{2}\/\d{4}$/.test(l) && l.length > 2);
+                    if (textLines.length >= 2) {
+                        extractedApellidos = textLines[0].toUpperCase();
+                        extractedNombres = textLines[1].toUpperCase();
+                    }
+                }
+            }
+
+            // Llenar formulario y disparar validación
+            document.getElementById('curpInput').value = curp;
+            if (extractedNombres) document.getElementById('nombresInput').value = extractedNombres;
+            if (extractedApellidos) document.getElementById('apellidosInput').value = extractedApellidos;
+
+            handleCurpInput(curp, true);
+        }
+
+        // Parsear edad, sexo y estado desde los 18 caracteres de la CURP
+        function parseCurpMetadata(curp) {
+            if (curp.length !== 18) return null;
+
+            const yy = parseInt(curp.substring(4, 6), 10);
+            const mm = parseInt(curp.substring(6, 8), 10);
+            const dd = parseInt(curp.substring(8, 10), 10);
+            const sexoChar = curp.charAt(10);
+            const estadoCode = curp.substring(11, 13);
+            const homoclave1 = curp.charAt(16);
+
+            // Determinar siglo: en CURP moderna, dígito 0-9 en posición 17 es 1900s, letra A-Z es 2000s
+            // También aplicamos lógica de corte para menores/adultos si es necesario
+            let fullYear;
+            if (/[A-Z]/.test(homoclave1)) {
+                fullYear = 2000 + yy;
+            } else {
+                const currentShortYear = new Date().getFullYear() % 100;
+                fullYear = (yy <= currentShortYear) ? (2000 + yy) : (1900 + yy);
+            }
+
+            // Calcular edad exacta
+            const today = new Date();
+            const birthDate = new Date(fullYear, mm - 1, dd);
+            let age = today.getFullYear() - birthDate.getFullYear();
+            const mDiff = today.getMonth() - birthDate.getMonth();
+            if (mDiff < 0 || (mDiff === 0 && today.getDate() < birthDate.getDate())) {
+                age--;
+            }
+
+            const sexoText = sexoChar === 'H' ? 'Hombre' : (sexoChar === 'M' ? 'Mujer' : 'No binario');
+            const estadoText = ESTADOS_CURP[estadoCode] || estadoCode;
+
+            return {
+                edad: (age >= 0 && age < 120) ? `${age} años` : 'N/D',
+                edadNum: age,
+                sexo: sexoText,
+                estado: estadoText
+            };
+        }
+
+        // Manejar escritura o escaneo en el campo CURP
+        function handleCurpInput(val, fromScanner = false) {
+            const curp = val.toUpperCase().replace(/[^A-Z0-9]/g, '');
+            const inputEl = document.getElementById('curpInput');
+            inputEl.value = curp;
+
+            document.getElementById('curpCounter').textContent = `${curp.length}/18`;
+            const statusMsg = document.getElementById('curpStatusMsg');
+
+            if (curp.length < 18) {
+                document.getElementById('edadInput').value = '';
+                document.getElementById('sexoInput').value = '';
+                document.getElementById('estadoInput').value = '';
+                inputEl.classList.remove('border-emerald-500', 'border-rose-600', 'bg-rose-50');
+                statusMsg.textContent = 'Completa los 18 caracteres de la CURP.';
+                statusMsg.className = 'text-xs mt-1.5 font-medium text-slate-500';
+                return;
+            }
+
+            // 1. Extraer metadatos (Edad, Sexo, Estado)
+            const meta = parseCurpMetadata(curp);
+            if (meta) {
+                document.getElementById('edadInput').value = meta.edad;
+                document.getElementById('sexoInput').value = meta.sexo;
+                document.getElementById('estadoInput').value = meta.estado;
+            }
+
+            // 2. Verificar inmediatamente si YA EXISTE en el registro
+            const existing = registros.find(r => r.curp === curp);
+
+            if (existing) {
+                // ¡DUPLICADO DETECTADO!
+                inputEl.classList.remove('border-emerald-500');
+                inputEl.classList.add('border-rose-600', 'bg-rose-50');
+                statusMsg.textContent = `⚠️ ALERTA: Ya recibió juguete a las ${existing.horaCorta}`;
+                statusMsg.className = 'text-xs mt-1.5 font-bold text-rose-600';
+
+                playSound('duplicate');
+                if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+                showDuplicateModal(existing);
+            } else {
+                // PERSONA NUEVA (LIBRE PARA ENTREGAR)
+                inputEl.classList.remove('border-rose-600', 'bg-rose-50');
+                inputEl.classList.add('border-emerald-500');
+                statusMsg.textContent = '✅ CURP disponible. Listo para entregar juguete.';
+                statusMsg.className = 'text-xs mt-1.5 font-bold text-emerald-600';
+
+                playSound('success');
+
+                // Si el modo "Registro Automático (Fila Rápida)" está activo y viene del escáner
+                const isAutoMode = document.getElementById('autoRegisterToggle').checked;
+                if (isAutoMode && fromScanner) {
+                    saveRecord(curp);
+                }
+            }
+        }
+
+        // =========================================================================
+        // GESTIÓN DE REGISTROS (GUARDAR, DUPLICADOS, FORMULARIO)
+        // =========================================================================
+        function handleFormSubmit(e) {
+            e.preventDefault();
+            const curp = document.getElementById('curpInput').value.trim().toUpperCase();
+
+            if (curp.length !== 18) {
+                showToast('La CURP debe tener exactamente 18 caracteres', 'error');
+                document.getElementById('curpInput').focus();
+                return;
+            }
+
+            // Doble verificación de seguridad contra duplicados
+            const existing = registros.find(r => r.curp === curp);
+            if (existing) {
+                playSound('duplicate');
+                showDuplicateModal(existing);
+                return;
+            }
+
+            saveRecord(curp);
+        }
+
+        function saveRecord(curp, isOverride = false) {
+            const now = new Date();
+            const horaCorta = now.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            const fechaFormateada = now.toLocaleDateString('es-MX') + ' ' + horaCorta;
+
+            const record = {
+                id: Date.now().toString(),
+                curp: curp,
+                nombres: document.getElementById('nombresInput').value.trim().toUpperCase() || 'SIN NOMBRE',
+                apellidos: document.getElementById('apellidosInput').value.trim().toUpperCase() || '',
+                edad: document.getElementById('edadInput').value || 'N/D',
+                sexo: document.getElementById('sexoInput').value || 'N/D',
+                estado: document.getElementById('estadoInput').value || 'N/D',
+                cantidad: parseInt(document.getElementById('cantidadInput').value, 10) || 1,
+                notas: (document.getElementById('notasInput').value.trim() + (isOverride ? ' [Entrega Adicional]' : '')).trim(),
+                timestamp: now.getTime(),
+                horaCorta: horaCorta,
+                fechaFormateada: fechaFormateada
+            };
+
+            // Insertar al inicio de la lista
+            registros.unshift(record);
+            saveToStorage();
+            renderHistoryList();
+
+            showToast(`¡Entregado! ${record.nombres} (${record.cantidad} juguete${record.cantidad > 1 ? 's' : ''})`, 'success');
+            clearForm();
+        }
+
+        function clearForm() {
+            document.getElementById('registrationForm').reset();
+            document.getElementById('cantidadInput').value = 1;
+            document.getElementById('curpCounter').textContent = '0/18';
+            const inputEl = document.getElementById('curpInput');
+            inputEl.classList.remove('border-emerald-500', 'border-rose-600', 'bg-rose-50');
+            const statusMsg = document.getElementById('curpStatusMsg');
+            statusMsg.textContent = 'Escribe o escanea la CURP para verificar al instante.';
+            statusMsg.className = 'text-xs mt-1.5 font-medium text-slate-500';
+        }
+
+        function adjustQty(delta) {
+            const input = document.getElementById('cantidadInput');
+            let val = parseInt(input.value, 10) || 1;
+            val = Math.max(1, Math.min(20, val + delta));
+            input.value = val;
+        }
+
+        // =========================================================================
+        // MODAL DE ALERTA DE DUPLICADO
+        // =========================================================================
+        function showDuplicateModal(record) {
+            currentDuplicateRecord = record;
+            document.getElementById('dupCurp').textContent = record.curp;
+            document.getElementById('dupNombre').textContent = `${record.nombres} ${record.apellidos}`.trim();
+            document.getElementById('dupHora').textContent = record.fechaFormateada;
+            document.getElementById('dupCantidad').textContent = `${record.cantidad} juguete(s)`;
+
+            const notasWrap = document.getElementById('dupNotasWrapper');
+            if (record.notas) {
+                document.getElementById('dupNotas').textContent = record.notas;
+                notasWrap.classList.remove('hidden');
+            } else {
+                notasWrap.classList.add('hidden');
+            }
+
+            document.getElementById('duplicateModal').classList.remove('hidden');
+        }
+
+        function closeDuplicateModal() {
+            document.getElementById('duplicateModal').classList.add('hidden');
+            currentDuplicateRecord = null;
+            clearForm();
+        }
+
+        function allowOverrideDuplicate() {
+            if (!currentDuplicateRecord) return;
+            const curp = currentDuplicateRecord.curp;
+            document.getElementById('duplicateModal').classList.add('hidden');
+            saveRecord(curp, true);
+            currentDuplicateRecord = null;
+        }
+
+        // =========================================================================
+        // HISTORIAL, ESTADÍSTICAS Y BÚSQUEDA
+        // =========================================================================
+        function updateAllCounters() {
+            const totalPersonas = registros.length;
+            const totalJuguetes = registros.reduce((sum, r) => sum + (Number(r.cantidad) || 1), 0);
+
+            document.getElementById('headerTotalJuguetes').textContent = totalJuguetes;
+            document.getElementById('navBadgeCount').textContent = totalPersonas;
+            document.getElementById('statTotalPersonas').textContent = totalPersonas;
+            document.getElementById('statTotalJuguetes').textContent = totalJuguetes;
+        }
+
+        function renderHistoryList() {
+            const container = document.getElementById('historyListContainer');
+            const query = document.getElementById('searchHistoryInput').value.trim().toUpperCase();
+
+            const filtered = registros.filter(r =>
+                r.curp.includes(query) ||
+                r.nombres.includes(query) ||
+                r.apellidos.includes(query)
+            );
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="py-10 text-center text-slate-400">
+                        <p class="text-sm font-semibold">No hay registros para mostrar</p>
+                        <p class="text-xs mt-1">Escanea una CURP para comenzar la entrega</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = filtered.map(r => `
+                <div class="py-3 flex items-center justify-between gap-3">
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center gap-2">
+                            <span class="font-extrabold text-sm text-slate-900 truncate">${r.nombres} ${r.apellidos}</span>
+                            <span class="bg-amber-100 text-amber-800 text-[11px] font-black px-2 py-0.5 rounded-full shrink-0">
+                                ${r.cantidad} ${r.cantidad > 1 ? 'juguetes' : 'juguete'}
+                            </span>
+                        </div>
+                        <p class="font-mono text-xs font-bold text-indigo-700 mt-0.5">${r.curp}</p>
+                        <div class="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-500 mt-1">
+                            <span>🕒 ${r.horaCorta}</span>
+                            <span>🎂 ${r.edad}</span>
+                            <span>👤 ${r.sexo}</span>
+                            ${r.notas ? `<span class="text-slate-600 font-medium">📝 ${r.notas}</span>` : ''}
+                        </div>
+                    </div>
+                    <button onclick="deleteRecord('${r.id}')" title="Eliminar registro"
+                        class="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition shrink-0">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            `).join('');
+
+            lucide.createIcons();
+        }
+
+        function deleteRecord(id) {
+            registros = registros.filter(r => r.id !== id);
+            saveToStorage();
+            renderHistoryList();
+            showToast('Registro eliminado', 'info');
+        }
+
+        // =========================================================================
+        // EXPORTACIÓN A EXCEL (CSV UTF-8 CON BOM) Y RESPALDOS JSON
+        // =========================================================================
+        function exportToCSV() {
+            if (registros.length === 0) {
+                showToast('No hay registros para exportar', 'error');
+                return;
+            }
+
+            const headers = ['CURP', 'Nombre(s)', 'Apellidos', 'Edad', 'Sexo', 'Estado', 'Juguetes Entregados', 'Fecha y Hora', 'Notas'];
+            const rows = registros.map(r => [
+                r.curp,
+                `"${(r.nombres || '').replace(/"/g, '""')}"`,
+                `"${(r.apellidos || '').replace(/"/g, '""')}"`,
+                `"${r.edad}"`,
+                `"${r.sexo}"`,
+                `"${r.estado}"`,
+                r.cantidad,
+                `"${r.fechaFormateada}"`,
+                `"${(r.notas || '').replace(/"/g, '""')}"`
+            ]);
+
+            // Agregar BOM (\uFEFF) para que Excel abra acentos y Ñ correctamente
+            const csvContent = '\uFEFF' + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+
+            const fechaArchivo = new Date().toISOString().slice(0, 10);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `Entrega_Juguetes_${fechaArchivo}.csv`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+
+            showToast('Archivo Excel (CSV) descargado', 'success');
+        }
+
+        function exportToJSON() {
+            if (registros.length === 0) {
+                showToast('No hay datos para respaldar', 'error');
+                return;
+            }
+            const blob = new Blob([JSON.stringify(registros, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const fechaArchivo = new Date().toISOString().slice(0, 10);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `Respaldo_Juguetes_${fechaArchivo}.json`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+            showToast('Respaldo JSON descargado', 'success');
+        }
+
+        function importFromJSON(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const imported = JSON.parse(e.target.result);
+                    if (!Array.isArray(imported)) throw new Error('Formato inválido');
+
+                    // Fusionar evitando duplicados por CURP
+                    let addedCount = 0;
+                    imported.forEach(item => {
+                        if (item.curp && !registros.some(r => r.curp === item.curp)) {
+                            registros.push(item);
+                            addedCount++;
+                        }
+                    });
+
+                    saveToStorage();
+                    renderHistoryList();
+                    showToast(`Se importaron ${addedCount} registros nuevos`, 'success');
+                } catch (err) {
+                    showToast('Error al leer el archivo JSON', 'error');
+                }
+                event.target.value = '';
+            };
+            reader.readAsText(file);
+        }
+
+        // =========================================================================
+        // NAVEGACIÓN ENTRE PESTAÑAS Y UTILIDADES UI
+        // =========================================================================
+        function switchTab(tab) {
+            const viewScanner = document.getElementById('viewScanner');
+            const viewHistory = document.getElementById('viewHistory');
+            const navScanner = document.getElementById('navScannerBtn');
+            const navHistory = document.getElementById('navHistoryBtn');
+
+            if (tab === 'scanner') {
+                viewScanner.classList.remove('hidden');
+                viewHistory.classList.add('hidden');
+                navScanner.className = 'py-3 flex flex-col items-center justify-center gap-1 text-indigo-700 font-extrabold border-t-2 border-indigo-700 bg-indigo-50/50';
+                navHistory.className = 'py-3 flex flex-col items-center justify-center gap-1 text-slate-500 font-semibold border-t-2 border-transparent hover:text-slate-800';
+            } else {
+                viewScanner.classList.add('hidden');
+                viewHistory.classList.remove('hidden');
+                navHistory.className = 'py-3 flex flex-col items-center justify-center gap-1 text-indigo-700 font-extrabold border-t-2 border-indigo-700 bg-indigo-50/50';
+                navScanner.className = 'py-3 flex flex-col items-center justify-center gap-1 text-slate-500 font-semibold border-t-2 border-transparent hover:text-slate-800';
+                renderHistoryList();
+            }
+        }
+
+        function openResetModal() {
+            document.getElementById('resetModal').classList.remove('hidden');
+        }
+
+        function closeResetModal() {
+            document.getElementById('resetModal').classList.add('hidden');
+        }
+
+        function confirmResetEvent() {
+            registros = [];
+            saveToStorage();
+            renderHistoryList();
+            closeResetModal();
+            showToast('Todos los registros han sido borrados', 'info');
+        }
+
+        let toastTimeout;
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('toastNotification');
+            const text = document.getElementById('toastText');
+            const icon = document.getElementById('toastIcon');
+
+            text.textContent = message;
+            if (type === 'error') {
+                icon.setAttribute('data-lucide', 'alert-circle');
+                icon.className = 'w-5 h-5 text-rose-400';
+            } else if (type === 'info') {
+                icon.setAttribute('data-lucide', 'info');
+                icon.className = 'w-5 h-5 text-sky-400';
+            } else {
+                icon.setAttribute('data-lucide', 'check-circle');
+                icon.className = 'w-5 h-5 text-emerald-400';
+            }
+            lucide.createIcons();
+
+            toast.classList.remove('hidden');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.add('hidden');
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
