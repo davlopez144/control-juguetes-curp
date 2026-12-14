@@ -4,8 +4,7 @@
  <meta charset="UTF-8"> 
  <meta name="viewport" content="width=device-width, initial-scale=1.0"> 
  <title>Escáner de Boletos QR</title> 
- <!-- Librería completa para escanear códigos QR --> 
- <script src="https://unpkg.com" type="text/javascript"></script> 
+ <script src="https://cloudflare.com"></script>
  <style> 
  body { 
  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; 
@@ -22,8 +21,6 @@
  margin-bottom: 15px; 
  font-weight: bold; 
  } 
-
- /* Botones principales */ 
  .btn-escanear { 
  background-color: #28a745; 
  color: white; 
@@ -51,8 +48,7 @@
  max-width: 400px; 
  margin-bottom: 15px; 
  display: none; 
- }
-
+ } 
  #reader { 
  width: 100%; 
  max-width: 400px; 
@@ -72,17 +68,8 @@
  font-weight: bold; 
  display: none; 
  } 
- .exito { 
- background-color: #d4edda; 
- color: #155724; 
- border: 2px solid #28a745; 
- } 
- .repetido { 
- background-color: #f8d7da; 
- color: #721c24; 
- border: 2px solid #dc3545; 
- } 
-
+ .exito { background-color: #d4edda; color: #155724; border: 2px solid #28a745; } 
+ .repetido { background-color: #f8d7da; color: #721c24; border: 2px solid #dc3545; } 
  .botones { margin: 15px 0; } 
  button.secundario { 
  padding: 10px 15px; 
@@ -94,8 +81,7 @@
  font-weight: bold; 
  } 
  .btn-exportar { background-color: #007bff; color: white; } 
- .btn-borrar { background-color: #dc3545; color: white; }
-
+ .btn-borrar { background-color: #dc3545; color: white; } 
  table { 
  width: 100%; 
  max-width: 500px; 
@@ -115,14 +101,10 @@
  <h1>🎟️ Control de Boletos QR</h1> 
  <div class="contador">Boletos entregados: <span id="total-boletos">0</span></div> 
 
- <!-- Botones para encender y apagar la cámara --> 
  <button id="btn-iniciar" class="btn-escanear" onclick="iniciarCamara()">📷 Escanear Boleto</button> 
  <button id="btn-detener" class="btn-detener" onclick="detenerCamara()">⏹️ Apagar Cámara</button>
 
- <!-- Visor de la cámara --> 
- <div id="reader"></div>
-
- <!-- Alerta del último escaneo --> 
+ <div id="reader"></div> 
  <div id="resultado"></div>
 
  <div class="botones"> 
@@ -130,7 +112,6 @@
  <button class="secundario btn-borrar" onclick="borrarHistorial()">🗑️ Limpiar Lista</button> 
  </div>
 
- <!-- Historial de boletos escaneados --> 
  <table> 
  <thead> 
  <tr> 
@@ -149,7 +130,6 @@
 
  actualizarTabla();
 
- // Sonidos generados sin archivos externos (pitido agudo para éxito, grave para repetido) 
  function reproducirSonido(tipo) { 
  try { 
  const ctx = new (window.AudioContext || window.webkitAudioContext)(); 
@@ -159,12 +139,12 @@
  gain.connect(ctx.destination);
 
  if (tipo === 'exito') { 
- osc.frequency.value = 880; // Tono agudo 
+ osc.frequency.value = 880; 
  osc.type = 'sine'; 
  osc.start(); 
  osc.stop(ctx.currentTime + 0.15); 
  } else { 
- osc.frequency.value = 200; // Tono grave de error 
+ osc.frequency.value = 200; 
  osc.type = 'sawtooth'; 
  osc.start(); 
  osc.stop(ctx.currentTime + 0.4); 
@@ -173,6 +153,11 @@
  }
 
  function iniciarCamara() { 
+ if (typeof Html5Qrcode === "undefined") { 
+ alert("Error: No se pudo cargar el lector QR. Revisa tu conexión a internet y recarga la página."); 
+ return; 
+ }
+
  const readerDiv = document.getElementById('reader'); 
  const btnIniciar = document.getElementById('btn-iniciar'); 
  const btnDetener = document.getElementById('btn-detener');
@@ -181,15 +166,32 @@
  btnIniciar.style.display = 'none'; 
  btnDetener.style.display = 'inline-block';
 
- html5QrCode = new Html5Qrcode("reader"); 
+ html5QrCode = new Html5Qrcode("reader");
+
+ Html5Qrcode.getCameras().then(devices => { 
+ if (devices && devices.length) { 
+ let camaraTrasera = devices.find(device => 
+ device.label.toLowerCase().includes('back') || 
+ device.label.toLowerCase().includes('rear') || 
+ device.label.toLowerCase().includes('trasera') 
+ ); 
+ let cameraId = camaraTrasera ? camaraTrasera.id : devices[devices.length - 1].id;
 
  html5QrCode.start( 
- { facingMode: "environment" }, 
+ cameraId, 
  { fps: 10, qrbox: { width: 250, height: 250 } }, 
  alEscanearExito, 
  (errorMensaje) => {} 
- ).catch((err) => { 
- alert("No se pudo abrir la cámara. Asegúrate de darle permisos y abrir la página con HTTPS. Error: " + err); 
+ ).catch(err => { 
+ alert("Error al iniciar el video: " + err); 
+ detenerCamara(); 
+ }); 
+ } else { 
+ alert("No se encontró ninguna cámara en este dispositivo."); 
+ detenerCamara(); 
+ } 
+ }).catch(err => { 
+ alert("Permiso denegado o bloqueado. Detalle: " + err); 
  detenerCamara(); 
  }); 
  }
@@ -206,11 +208,9 @@
  }
 
  function alEscanearExito(codigoTexto) { 
- // Limpiar espacios innecesarios al inicio o final del texto del QR 
  const boletoLimpio = codigoTexto.trim(); 
  const ahora = Date.now();
 
- // Evita procesar el mismo QR varias veces por segundo mientras lo retiras de la cámara 
  if (boletoLimpio === ultimoEscaneo && (ahora - tiempoUltimoEscaneo) < 2500) { 
  return; 
  } 
@@ -220,20 +220,17 @@
  const divResultado = document.getElementById('resultado'); 
  divResultado.style.display = 'block';
 
- // Buscar si el boleto ya existe en el registro (ignorando mayúsculas/minúsculas) 
  const yaExiste = registros.find(b => b.boleto.toLowerCase() === boletoLimpio.toLowerCase());
 
  if (yaExiste) { 
- // BLOQUEO: Ya fue escaneado, NO se agrega a la lista 
- if (navigator.vibrate) navigator.vibrate([200, 100, 200]); // Doble vibración de alerta 
+ if (navigator.vibrate) navigator.vibrate([200, 100, 200]); 
  reproducirSonido('error');
 
  divResultado.className = 'repetido'; 
  divResultado.innerHTML = `⛔ ESTE BOLETO YA FUE ESCANEADO<br>Boleto: ${yaExiste.boleto}<br>Entregado a las: ${yaExiste.hora}`; 
- return; // Detiene la ejecución aquí para asegurar que no se guarde 
+ return; 
  }
 
- // SI ES NUEVO: Se registra con la hora actual 
  if (navigator.vibrate) navigator.vibrate(150); 
  reproducirSonido('exito');
 
@@ -270,4 +267,13 @@
  a.href = url; 
  a.download = "registro_boletos.csv"; 
  a.click(); 
+ }
+
+  function borrarHistorial() { 
+   if (confirm("¿Seguro que quieres borrar todos los registros de este celular?")) { 
+   registros = []; 
+   localStorage.removeItem('boletosEscaneados'); 
+   actualizarTabla(); 
+   document.getElementById('resultado').style.display = 'none'; 
+ } 
  }
