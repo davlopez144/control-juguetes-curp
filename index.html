@@ -4,7 +4,8 @@
  <meta charset="UTF-8"> 
  <meta name="viewport" content="width=device-width, initial-scale=1.0"> 
  <title>Escáner de Boletos QR</title> 
- <!-- Librería para escanear códigos QR --> <script src="https://unpkg.com" type="text/javascript"></script> 
+ <!-- Librería completa para escanear códigos QR --> 
+ <script src="https://unpkg.com" type="text/javascript"></script> 
  <style> 
  body { 
  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; 
@@ -14,7 +15,44 @@
  color: #333; 
  text-align: center; 
  } 
- h1 { font-size: 1.5rem; margin-bottom: 15px; } 
+ h1 { font-size: 1.5rem; margin-bottom: 5px; } 
+ .contador { 
+ font-size: 1rem; 
+ color: #555; 
+ margin-bottom: 15px; 
+ font-weight: bold; 
+ } 
+
+ /* Botones principales */ 
+ .btn-escanear { 
+ background-color: #28a745; 
+ color: white; 
+ font-size: 1.1rem; 
+ padding: 14px 24px; 
+ border: none; 
+ border-radius: 10px; 
+ cursor: pointer; 
+ font-weight: bold; 
+ width: 100%; 
+ max-width: 400px; 
+ margin-bottom: 15px; 
+ box-shadow: 0 4px 6px rgba(40, 167, 69, 0.2); 
+ } 
+ .btn-detener { 
+ background-color: #6c757d; 
+ color: white; 
+ font-size: 1rem; 
+ padding: 12px 20px; 
+ border: none; 
+ border-radius: 10px; 
+ cursor: pointer; 
+ font-weight: bold; 
+ width: 100%; 
+ max-width: 400px; 
+ margin-bottom: 15px; 
+ display: none; 
+ }
+
  #reader { 
  width: 100%; 
  max-width: 400px; 
@@ -23,21 +61,30 @@
  overflow: hidden; 
  box-shadow: 0 4px 10px rgba(0,0,0,0.1); 
  background: #000; 
+ display: none; 
  } 
  #resultado { 
- padding: 15px; 
+ padding: 18px; 
  margin: 15px auto; 
  max-width: 400px; 
  border-radius: 10px; 
- font-size: 1.1rem; 
+ font-size: 1.15rem; 
  font-weight: bold; 
  display: none; 
  } 
- .exito { background-color: #d4edda; color: #155724; border: 1px solid #c3e6cb; } 
- .repetido { background-color: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; } 
+ .exito { 
+ background-color: #d4edda; 
+ color: #155724; 
+ border: 2px solid #28a745; 
+ } 
+ .repetido { 
+ background-color: #f8d7da; 
+ color: #721c24; 
+ border: 2px solid #dc3545; 
+ } 
 
  .botones { margin: 15px 0; } 
- button { 
+ button.secundario { 
  padding: 10px 15px; 
  font-size: 0.9rem; 
  border: none; 
@@ -47,7 +94,7 @@
  font-weight: bold; 
  } 
  .btn-exportar { background-color: #007bff; color: white; } 
- .btn-borrar { background-color: #dc3545; color: white; } 
+ .btn-borrar { background-color: #dc3545; color: white; }
 
  table { 
  width: 100%; 
@@ -63,20 +110,28 @@
  th { background-color: #343a40; color: white; } 
  </style> 
  </head> 
- <body> 
+ <body>
 
  <h1>🎟️ Control de Boletos QR</h1> 
+ <div class="contador">Boletos entregados: <span id="total-boletos">0</span></div> 
 
- <!-- Visor de la cámara --> <div id="reader"></div> 
+ <!-- Botones para encender y apagar la cámara --> 
+ <button id="btn-iniciar" class="btn-escanear" onclick="iniciarCamara()">📷 Escanear Boleto</button> 
+ <button id="btn-detener" class="btn-detener" onclick="detenerCamara()">⏹️ Apagar Cámara</button>
 
- <!-- Alerta del último escaneo --> <div id="resultado"></div> 
+ <!-- Visor de la cámara --> 
+ <div id="reader"></div>
+
+ <!-- Alerta del último escaneo --> 
+ <div id="resultado"></div>
 
  <div class="botones"> 
- <button class="btn-exportar" onclick="exportarCSV()">📥 Descargar Excel (CSV)</button> 
- <button class="btn-borrar" onclick="borrarHistorial()">🗑️ Limpiar Lista</button> 
- </div> 
+ <button class="secundario btn-exportar" onclick="exportarCSV()">📥 Descargar Excel (CSV)</button> 
+ <button class="secundario btn-borrar" onclick="borrarHistorial()">🗑️ Limpiar Lista</button> 
+ </div>
 
- <!-- Historial de boletos escaneados --> <table> 
+ <!-- Historial de boletos escaneados --> 
+ <table> 
  <thead> 
  <tr> 
  <th>N° de Boleto</th> 
@@ -84,54 +139,125 @@
  </tr> 
  </thead> 
  <tbody id="tabla-boletos"></tbody> 
- </table> 
+ </table>
 
  <script> 
- // Cargar registros previos guardados en el celular 
  let registros = JSON.parse(localStorage.getItem('boletosEscaneados')) || []; 
  let ultimoEscaneo = ""; 
  let tiempoUltimoEscaneo = 0; 
+ let html5QrCode = null;
 
- actualizarTabla(); 
+ actualizarTabla();
+
+ // Sonidos generados sin archivos externos (pitido agudo para éxito, grave para repetido) 
+ function reproducirSonido(tipo) { 
+ try { 
+ const ctx = new (window.AudioContext || window.webkitAudioContext)(); 
+ const osc = ctx.createOscillator(); 
+ const gain = ctx.createGain(); 
+ osc.connect(gain); 
+ gain.connect(ctx.destination);
+
+ if (tipo === 'exito') { 
+ osc.frequency.value = 880; // Tono agudo 
+ osc.type = 'sine'; 
+ osc.start(); 
+ osc.stop(ctx.currentTime + 0.15); 
+ } else { 
+ osc.frequency.value = 200; // Tono grave de error 
+ osc.type = 'sawtooth'; 
+ osc.start(); 
+ osc.stop(ctx.currentTime + 0.4); 
+ } 
+ } catch (e) {} 
+ }
+
+ function iniciarCamara() { 
+ const readerDiv = document.getElementById('reader'); 
+ const btnIniciar = document.getElementById('btn-iniciar'); 
+ const btnDetener = document.getElementById('btn-detener');
+
+ readerDiv.style.display = 'block'; 
+ btnIniciar.style.display = 'none'; 
+ btnDetener.style.display = 'inline-block';
+
+ html5QrCode = new Html5Qrcode("reader"); 
+
+ html5QrCode.start( 
+ { facingMode: "environment" }, 
+ { fps: 10, qrbox: { width: 250, height: 250 } }, 
+ alEscanearExito, 
+ (errorMensaje) => {} 
+ ).catch((err) => { 
+ alert("No se pudo abrir la cámara. Asegúrate de darle permisos y abrir la página con HTTPS. Error: " + err); 
+ detenerCamara(); 
+ }); 
+ }
+
+ function detenerCamara() { 
+ if (html5QrCode) { 
+ html5QrCode.stop().then(() => { 
+ html5QrCode.clear(); 
+ }).catch(err => console.log(err)); 
+ } 
+ document.getElementById('reader').style.display = 'none'; 
+ document.getElementById('btn-iniciar').style.display = 'inline-block'; 
+ document.getElementById('btn-detener').style.display = 'none'; 
+ }
 
  function alEscanearExito(codigoTexto) { 
- const ahora = Date.now(); 
- // Evitar lecturas accidentales múltiples del mismo QR en menos de 3 segundos 
- if (codigoTexto === ultimoEscaneo && (ahora - tiempoUltimoEscaneo) < 3000) { 
+ // Limpiar espacios innecesarios al inicio o final del texto del QR 
+ const boletoLimpio = codigoTexto.trim(); 
+ const ahora = Date.now();
+
+ // Evita procesar el mismo QR varias veces por segundo mientras lo retiras de la cámara 
+ if (boletoLimpio === ultimoEscaneo && (ahora - tiempoUltimoEscaneo) < 2500) { 
  return; 
  } 
- ultimoEscaneo = codigoTexto; 
- tiempoUltimoEscaneo = ahora; 
+ ultimoEscaneo = boletoLimpio; 
+ tiempoUltimoEscaneo = ahora;
 
  const divResultado = document.getElementById('resultado'); 
- divResultado.style.display = 'block'; 
+ divResultado.style.display = 'block';
 
- // Verificar si el boleto ya fue entregado antes 
- const yaExiste = registros.find(b => b.boleto === codigoTexto); 
+ // Buscar si el boleto ya existe en el registro (ignorando mayúsculas/minúsculas) 
+ const yaExiste = registros.find(b => b.boleto.toLowerCase() === boletoLimpio.toLowerCase());
 
  if (yaExiste) { 
+ // BLOQUEO: Ya fue escaneado, NO se agrega a la lista 
+ if (navigator.vibrate) navigator.vibrate([200, 100, 200]); // Doble vibración de alerta 
+ reproducirSonido('error');
+
  divResultado.className = 'repetido'; 
- divResultado.innerHTML = `⚠️ BOLETO YA ENTREGADO<br>Boleto: ${codigoTexto}<br>Entregado a las: ${yaExiste.hora}`; 
- } else { 
+ divResultado.innerHTML = `⛔ ESTE BOLETO YA FUE ESCANEADO<br>Boleto: ${yaExiste.boleto}<br>Entregado a las: ${yaExiste.hora}`; 
+ return; // Detiene la ejecución aquí para asegurar que no se guarde 
+ }
+
+ // SI ES NUEVO: Se registra con la hora actual 
+ if (navigator.vibrate) navigator.vibrate(150); 
+ reproducirSonido('exito');
+
  const horaActual = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }); 
 
- registros.unshift({ boleto: codigoTexto, hora: horaActual }); 
+ registros.unshift({ boleto: boletoLimpio, hora: horaActual }); 
  localStorage.setItem('boletosEscaneados', JSON.stringify(registros)); 
 
  divResultado.className = 'exito'; 
- divResultado.innerHTML = `✅ BOLETO VÁLIDO<br>Número: ${codigoTexto}<br>Hora: ${horaActual}`; 
+ divResultado.innerHTML = `✅ BOLETO REGISTRADO<br>Número: ${boletoLimpio}<br>Hora: ${horaActual}`; 
 
  actualizarTabla(); 
- } 
- } 
+ }
 
  function actualizarTabla() { 
  const tbody = document.getElementById('tabla-boletos'); 
+ const totalSpan = document.getElementById('total-boletos'); 
  tbody.innerHTML = ''; 
+ totalSpan.textContent = registros.length;
+
  registros.forEach(item => { 
  tbody.innerHTML += `<tr><td><strong>${item.boleto}</strong></td><td>${item.hora}</td></tr>`; 
  }); 
- } 
+ }
 
  function exportarCSV() { 
  if (registros.length === 0) return alert("No hay boletos registrados."); 
@@ -144,24 +270,4 @@
  a.href = url; 
  a.download = "registro_boletos.csv"; 
  a.click(); 
- } 
-
- function borrarHistorial() { 
- if (confirm("¿Seguro que quieres borrar todos los registros de este celular?")) { 
- registros = []; 
- localStorage.removeItem('boletosEscaneados'); 
- actualizarTabla(); 
- document.getElementById('resultado').style.display = 'none'; 
- } 
- } 
-
- // Iniciar cámara trasera automáticamente 
- const html5QrcodeScanner = new Html5QrcodeScanner( 
- "reader", 
- { fps: 10, qrbox: { width: 250, height: 250 } }, 
- false 
- ); 
- html5QrcodeScanner.render(alEscanearExito); 
- </script> 
- </body> 
- </html>
+ }
