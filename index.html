@@ -1,279 +1,415 @@
-<!DOCTYPE html> 
- <html lang="es"> 
- <head> 
- <meta charset="UTF-8"> 
- <meta name="viewport" content="width=device-width, initial-scale=1.0"> 
- <title>Escáner de Boletos QR</title> 
- <script src="https://cloudflare.com"></script>
- <style> 
- body { 
- font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; 
- margin: 0; 
- padding: 20px; 
- background-color: #f4f6f9; 
- color: #333; 
- text-align: center; 
- } 
- h1 { font-size: 1.5rem; margin-bottom: 5px; } 
- .contador { 
- font-size: 1rem; 
- color: #555; 
- margin-bottom: 15px; 
- font-weight: bold; 
- } 
- .btn-escanear { 
- background-color: #28a745; 
- color: white; 
- font-size: 1.1rem; 
- padding: 14px 24px; 
- border: none; 
- border-radius: 10px; 
- cursor: pointer; 
- font-weight: bold; 
- width: 100%; 
- max-width: 400px; 
- margin-bottom: 15px; 
- box-shadow: 0 4px 6px rgba(40, 167, 69, 0.2); 
- } 
- .btn-detener { 
- background-color: #6c757d; 
- color: white; 
- font-size: 1rem; 
- padding: 12px 20px; 
- border: none; 
- border-radius: 10px; 
- cursor: pointer; 
- font-weight: bold; 
- width: 100%; 
- max-width: 400px; 
- margin-bottom: 15px; 
- display: none; 
- } 
- #reader { 
- width: 100%; 
- max-width: 400px; 
- margin: 0 auto 20px auto; 
- border-radius: 12px; 
- overflow: hidden; 
- box-shadow: 0 4px 10px rgba(0,0,0,0.1); 
- background: #000; 
- display: none; 
- } 
- #resultado { 
- padding: 18px; 
- margin: 15px auto; 
- max-width: 400px; 
- border-radius: 10px; 
- font-size: 1.15rem; 
- font-weight: bold; 
- display: none; 
- } 
- .exito { background-color: #d4edda; color: #155724; border: 2px solid #28a745; } 
- .repetido { background-color: #f8d7da; color: #721c24; border: 2px solid #dc3545; } 
- .botones { margin: 15px 0; } 
- button.secundario { 
- padding: 10px 15px; 
- font-size: 0.9rem; 
- border: none; 
- border-radius: 8px; 
- cursor: pointer; 
- margin: 5px; 
- font-weight: bold; 
- } 
- .btn-exportar { background-color: #007bff; color: white; } 
- .btn-borrar { background-color: #dc3545; color: white; } 
- table { 
- width: 100%; 
- max-width: 500px; 
- margin: 20px auto; 
- border-collapse: collapse; 
- background: white; 
- border-radius: 8px; 
- overflow: hidden; 
- box-shadow: 0 2px 5px rgba(0,0,0,0.05); 
- } 
- th, td { padding: 12px; border-bottom: 1px solid #eee; text-align: left; } 
- th { background-color: #343a40; color: white; } 
- </style> 
- </head> 
- <body>
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Control de Acceso QR</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: #0f172a;
+      color: #f8fafc;
+      -webkit-tap-highlight-color: transparent;
+    }
+    #reader {
+      width: 100%;
+      border-radius: 0.75rem;
+      overflow: hidden;
+      background: #020617;
+    }
+    #reader video {
+      object-fit: cover !important;
+      border-radius: 0.75rem;
+    }
+    @keyframes pulseBorder {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.015); }
+    }
+    .alert-pop {
+      animation: pulseBorder 0.3s ease-out;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col max-w-lg mx-auto px-4 py-5 select-none">
 
- <h1>🎟️ Control de Boletos QR</h1> 
- <div class="contador">Boletos entregados: <span id="total-boletos">0</span></div> 
+  <!-- Encabezado y Contador -->
+  <header class="flex items-center justify-between mb-4 bg-slate-800/80 border border-slate-700/70 rounded-2xl px-4 py-3 shadow-lg">
+    <div>
+      <h1 class="text-lg font-bold tracking-tight text-white flex items-center gap-2">
+        <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+        Escáner de Boletos
+      </h1>
+      <p class="text-xs text-slate-400">Validación de acceso único</p>
+    </div>
+    <div class="text-right bg-slate-900/90 px-3.5 py-1.5 rounded-xl border border-slate-700">
+      <span class="block text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Ingresos</span>
+      <span id="total-count" class="text-2xl font-extrabold text-emerald-400 leading-none">0</span>
+    </div>
+  </header>
 
- <button id="btn-iniciar" class="btn-escanear" onclick="iniciarCamara()">📷 Escanear Boleto</button> 
- <button id="btn-detener" class="btn-detener" onclick="detenerCamara()">⏹️ Apagar Cámara</button>
+  <!-- Visor de Cámara -->
+  <section class="relative bg-slate-900 border border-slate-800 rounded-2xl p-2.5 shadow-xl mb-4">
+    <div id="reader" class="min-h-[250px] flex items-center justify-center">
+      <div id="camera-placeholder" class="text-center p-6">
+        <svg class="w-12 h-12 mx-auto text-slate-600 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+        </svg>
+        <p class="text-sm text-slate-400">Cámara detenida</p>
+      </div>
+    </div>
 
- <div id="reader"></div> 
- <div id="resultado"></div>
+    <!-- Controles de Cámara -->
+    <div class="flex gap-2 mt-2.5">
+      <button id="btn-toggle-cam" onclick="toggleCamera()" class="flex-1 bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white font-semibold py-2.5 px-4 rounded-xl text-sm transition flex items-center justify-center gap-2 shadow">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+        </svg>
+        <span id="cam-btn-text">Iniciar Cámara</span>
+      </button>
+      <button id="btn-switch-cam" onclick="switchCamera()" class="hidden bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium py-2.5 px-3.5 rounded-xl text-sm border border-slate-700 transition" title="Cambiar cámara">
+        🔄
+      </button>
+    </div>
+  </section>
 
- <div class="botones"> 
- <button class="secundario btn-exportar" onclick="exportarCSV()">📥 Descargar Excel (CSV)</button> 
- <button class="secundario btn-borrar" onclick="borrarHistorial()">🗑️ Limpiar Lista</button> 
- </div>
+  <!-- Tarjeta de Resultado de Validación -->
+  <section id="status-card" class="mb-4 rounded-2xl p-4 border-2 border-slate-700/80 bg-slate-800/60 transition-all duration-200">
+    <div class="flex items-start gap-3">
+      <div id="status-icon" class="w-11 h-11 rounded-xl bg-slate-700/70 flex items-center justify-center text-xl shrink-0">
+        🎫
+      </div>
+      <div class="flex-1 min-w-0">
+        <span id="status-badge" class="inline-block text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-slate-700 text-slate-300 mb-1">
+          En espera
+        </span>
+        <h2 id="status-title" class="text-base font-bold text-white truncate">Listo para escanear</h2>
+        <p id="status-detail" class="text-xs text-slate-300 mt-0.5 leading-relaxed">
+          Apunta la cámara al código QR del boleto o ingrésalo manualmente abajo.
+        </p>
+      </div>
+    </div>
+  </section>
 
- <table> 
- <thead> 
- <tr> 
- <th>N° de Boleto</th> 
- <th>Hora de Entrega</th> 
- </tr> 
- </thead> 
- <tbody id="tabla-boletos"></tbody> 
- </table>
+  <!-- Ingreso Manual de Respaldo -->
+  <form onsubmit="handleManualSubmit(event)" class="flex gap-2 mb-5">
+    <input
+      type="text"
+      id="manual-input"
+      placeholder="Número de boleto manual..."
+      autocomplete="off"
+      class="flex-1 bg-slate-800/90 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-indigo-500"
+    />
+    <button type="submit" class="bg-slate-700 hover:bg-slate-600 active:bg-slate-500 text-white font-semibold px-4 py-2.5 rounded-xl text-sm transition shrink-0">
+      Validar
+    </button>
+  </form>
 
- <script> 
- let registros = JSON.parse(localStorage.getItem('boletosEscaneados')) || []; 
- let ultimoEscaneo = ""; 
- let tiempoUltimoEscaneo = 0; 
- let html5QrCode = null;
+  <!-- Historial y Herramientas -->
+  <section class="flex-1 flex flex-col bg-slate-900/90 border border-slate-800 rounded-2xl overflow-hidden shadow-lg">
+    <div class="flex items-center justify-between px-4 py-3 border-b border-slate-800 bg-slate-800/40">
+      <h3 class="text-xs font-bold uppercase tracking-wider text-slate-300">Historial de Escaneos</h3>
+      <div class="flex gap-2">
+        <button onclick="exportCSV()" class="text-xs bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 font-semibold px-2.5 py-1 rounded-lg transition">
+          Exportar CSV
+        </button>
+        <button onclick="clearHistory()" class="text-xs bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 border border-rose-500/30 font-semibold px-2.5 py-1 rounded-lg transition">
+          Limpiar
+        </button>
+      </div>
+    </div>
 
- actualizarTabla();
+    <!-- Buscador rápido -->
+    <div class="px-3 pt-2.5">
+      <input
+        type="text"
+        id="search-input"
+        oninput="renderList()"
+        placeholder="Buscar boleto en el registro..."
+        class="w-full bg-slate-950/70 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-slate-600"
+      />
+    </div>
 
- function reproducirSonido(tipo) { 
- try { 
- const ctx = new (window.AudioContext || window.webkitAudioContext)(); 
- const osc = ctx.createOscillator(); 
- const gain = ctx.createGain(); 
- osc.connect(gain); 
- gain.connect(ctx.destination);
+    <!-- Lista de Boletos -->
+    <div id="ticket-list" class="p-3 space-y-2 max-h-72 overflow-y-auto divide-y divide-slate-800/0">
+      <p class="text-center text-xs text-slate-500 py-6">Aún no hay boletos registrados.</p>
+    </div>
+  </section>
 
- if (tipo === 'exito') { 
- osc.frequency.value = 880; 
- osc.type = 'sine'; 
- osc.start(); 
- osc.stop(ctx.currentTime + 0.15); 
- } else { 
- osc.frequency.value = 200; 
- osc.type = 'sawtooth'; 
- osc.start(); 
- osc.stop(ctx.currentTime + 0.4); 
- } 
- } catch (e) {} 
- }
+  <script>
+    const STORAGE_KEY = 'qr_boletos_escaneados_v1';
+    let scannedTickets = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+    let html5QrCode = null;
+    let isScanning = false;
+    let cameras = [];
+    let currentCameraIndex = 0;
+    let lastScannedCode = null;
+    let lastScanTimestamp = 0;
 
- function iniciarCamara() { 
- if (typeof Html5Qrcode === "undefined") { 
- alert("Error: No se pudo cargar el lector QR. Revisa tu conexión a internet y recarga la página."); 
- return; 
- }
+    // AudioContext para alertas instantáneas sin archivos externos
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
 
- const readerDiv = document.getElementById('reader'); 
- const btnIniciar = document.getElementById('btn-iniciar'); 
- const btnDetener = document.getElementById('btn-detener');
+    function playTone(type) {
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
 
- readerDiv.style.display = 'block'; 
- btnIniciar.style.display = 'none'; 
- btnDetener.style.display = 'inline-block';
+      const now = audioCtx.currentTime;
+      if (type === 'success') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(587.33, now); // D5
+        osc.frequency.setValueAtTime(880, now + 0.09); // A5
+        gain.gain.setValueAtTime(0.25, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+        osc.start(now);
+        osc.stop(now + 0.28);
+      } else {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(220, now); // A3
+        osc.frequency.setValueAtTime(165, now + 0.14); // E3
+        gain.gain.setValueAtTime(0.3, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+        osc.start(now);
+        osc.stop(now + 0.38);
+      }
+    }
 
- html5QrCode = new Html5Qrcode("reader");
+    function formatTime(dateObj) {
+      return dateObj.toLocaleTimeString('es-MX', {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: true
+      });
+    }
 
- Html5Qrcode.getCameras().then(devices => { 
- if (devices && devices.length) { 
- let camaraTrasera = devices.find(device => 
- device.label.toLowerCase().includes('back') || 
- device.label.toLowerCase().includes('rear') || 
- device.label.toLowerCase().includes('trasera') 
- ); 
- let cameraId = camaraTrasera ? camaraTrasera.id : devices[devices.length - 1].id;
+    function formatDate(dateObj) {
+      return dateObj.toLocaleDateString('es-MX', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric'
+      });
+    }
 
- html5QrCode.start( 
- cameraId, 
- { fps: 10, qrbox: { width: 250, height: 250 } }, 
- alEscanearExito, 
- (errorMensaje) => {} 
- ).catch(err => { 
- alert("Error al iniciar el video: " + err); 
- detenerCamara(); 
- }); 
- } else { 
- alert("No se encontró ninguna cámara en este dispositivo."); 
- detenerCamara(); 
- } 
- }).catch(err => { 
- alert("Permiso denegado o bloqueado. Detalle: " + err); 
- detenerCamara(); 
- }); 
- }
+    function saveTickets() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(scannedTickets));
+      document.getElementById('total-count').textContent = scannedTickets.length;
+    }
 
- function detenerCamara() { 
- if (html5QrCode) { 
- html5QrCode.stop().then(() => { 
- html5QrCode.clear(); 
- }).catch(err => console.log(err)); 
- } 
- document.getElementById('reader').style.display = 'none'; 
- document.getElementById('btn-iniciar').style.display = 'inline-block'; 
- document.getElementById('btn-detener').style.display = 'none'; 
- }
+    function processTicket(rawCode) {
+      const ticketNumber = String(rawCode).trim();
+      if (!ticketNumber) return;
 
- function alEscanearExito(codigoTexto) { 
- const boletoLimpio = codigoTexto.trim(); 
- const ahora = Date.now();
+      const now = new Date();
+      const existing = scannedTickets.find(
+        t => t.ticket.toLowerCase() === ticketNumber.toLowerCase()
+      );
 
- if (boletoLimpio === ultimoEscaneo && (ahora - tiempoUltimoEscaneo) < 2500) { 
- return; 
- } 
- ultimoEscaneo = boletoLimpio; 
- tiempoUltimoEscaneo = ahora;
+      const card = document.getElementById('status-card');
+      const icon = document.getElementById('status-icon');
+      const badge = document.getElementById('status-badge');
+      const title = document.getElementById('status-title');
+      const detail = document.getElementById('status-detail');
 
- const divResultado = document.getElementById('resultado'); 
- divResultado.style.display = 'block';
+      card.classList.remove('alert-pop');
+      void card.offsetWidth; // Reiniciar animación
+      card.classList.add('alert-pop');
 
- const yaExiste = registros.find(b => b.boleto.toLowerCase() === boletoLimpio.toLowerCase());
+      if (existing) {
+        // BOLETO REPETIDO
+        playTone('duplicate');
+        if (navigator.vibrate) navigator.vibrate([150, 80, 150]);
 
- if (yaExiste) { 
- if (navigator.vibrate) navigator.vibrate([200, 100, 200]); 
- reproducirSonido('error');
+        card.className = 'mb-4 rounded-2xl p-4 border-2 border-rose-500 bg-rose-950/70 transition-all duration-200 alert-pop';
+        icon.className = 'w-11 h-11 rounded-xl bg-rose-500/20 text-rose-400 flex items-center justify-center text-2xl shrink-0 font-bold';
+        icon.textContent = '⚠️';
+        badge.className = 'inline-block text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-rose-500 text-white mb-1';
+        badge.textContent = 'BOLETO YA UTILIZADO';
+        title.textContent = `Boleto #${existing.ticket}`;
+        detail.innerHTML = `Este boleto <strong>ya pasó anteriormente</strong> a las <span class="underline font-bold text-rose-200">${existing.time}</span> (${existing.date}).`;
+      } else {
+        // BOLETO VÁLIDO (PRIMER INGRESO)
+        playTone('success');
+        if (navigator.vibrate) navigator.vibrate(90);
 
- divResultado.className = 'repetido'; 
- divResultado.innerHTML = `⛔ ESTE BOLETO YA FUE ESCANEADO<br>Boleto: ${yaExiste.boleto}<br>Entregado a las: ${yaExiste.hora}`; 
- return; 
- }
+        const record = {
+          ticket: ticketNumber,
+          time: formatTime(now),
+          date: formatDate(now),
+          timestamp: now.toISOString()
+        };
 
- if (navigator.vibrate) navigator.vibrate(150); 
- reproducirSonido('exito');
+        scannedTickets.unshift(record);
+        saveTickets();
+        renderList();
 
- const horaActual = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }); 
+        card.className = 'mb-4 rounded-2xl p-4 border-2 border-emerald-500 bg-emerald-950/70 transition-all duration-200 alert-pop';
+        icon.className = 'w-11 h-11 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-2xl shrink-0 font-bold';
+        icon.textContent = '✅';
+        badge.className = 'inline-block text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-500 text-slate-950 mb-1';
+        badge.textContent = 'ACCESO PERMITIDO';
+        title.textContent = `Boleto #${record.ticket}`;
+        detail.innerHTML = `Registrado exitosamente a las <strong class="text-emerald-200">${record.time}</strong>.`;
+      }
+    }
 
- registros.unshift({ boleto: boletoLimpio, hora: horaActual }); 
- localStorage.setItem('boletosEscaneados', JSON.stringify(registros)); 
+    function onScanSuccess(decodedText) {
+      const nowMs = Date.now();
+      // Evita lecturas múltiples del mismo QR en menos de 2.5 segundos mientras se retira el boleto
+      if (decodedText === lastScannedCode && (nowMs - lastScanTimestamp) < 2500) {
+        return;
+      }
+      lastScannedCode = decodedText;
+      lastScanTimestamp = nowMs;
+      processTicket(decodedText);
+    }
 
- divResultado.className = 'exito'; 
- divResultado.innerHTML = `✅ BOLETO REGISTRADO<br>Número: ${boletoLimpio}<br>Hora: ${horaActual}`; 
+    async function toggleCamera() {
+      const btnText = document.getElementById('cam-btn-text');
+      const btnSwitch = document.getElementById('btn-switch-cam');
+      const placeholder = document.getElementById('camera-placeholder');
 
- actualizarTabla(); 
- }
+      if (isScanning && html5QrCode) {
+        await html5QrCode.stop();
+        html5QrCode.clear();
+        isScanning = false;
+        btnText.textContent = 'Iniciar Cámara';
+        btnSwitch.classList.add('hidden');
+        if (placeholder) placeholder.style.display = 'block';
+        return;
+      }
 
- function actualizarTabla() { 
- const tbody = document.getElementById('tabla-boletos'); 
- const totalSpan = document.getElementById('total-boletos'); 
- tbody.innerHTML = ''; 
- totalSpan.textContent = registros.length;
+      try {
+        if (!html5QrCode) {
+          html5QrCode = new Html5Qrcode("reader");
+        }
 
- registros.forEach(item => { 
- tbody.innerHTML += `<tr><td><strong>${item.boleto}</strong></td><td>${item.hora}</td></tr>`; 
- }); 
- }
+        if (cameras.length === 0) {
+          cameras = await Html5Qrcode.getCameras();
+        }
 
- function exportarCSV() { 
- if (registros.length === 0) return alert("No hay boletos registrados."); 
- let csv = "Numero de Boleto,Hora de Entrega\n"; 
- registros.forEach(r => { csv += `"${r.boleto}","${r.hora}"\n`; }); 
+        if (!cameras || cameras.length === 0) {
+          alert('No se detectó ninguna cámara en este dispositivo.');
+          return;
+        }
 
- const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' }); 
- const url = URL.createObjectURL(blob); 
- const a = document.createElement("a"); 
- a.href = url; 
- a.download = "registro_boletos.csv"; 
- a.click(); 
- }
+        // Priorizar cámara trasera en celulares
+        const backCamIdx = cameras.findIndex(c => /back|rear|trasera|environment/i.test(c.label));
+        if (backCamIdx !== -1 && currentCameraIndex === 0) {
+          currentCameraIndex = backCamIdx;
+        }
 
-  function borrarHistorial() { 
-   if (confirm("¿Seguro que quieres borrar todos los registros de este celular?")) { 
-   registros = []; 
-   localStorage.removeItem('boletosEscaneados'); 
-   actualizarTabla(); 
-   document.getElementById('resultado').style.display = 'none'; 
- } 
- }
+        if (placeholder) placeholder.style.display = 'none';
+
+        await html5QrCode.start(
+          cameras[currentCameraIndex].id,
+          {
+            fps: 12,
+            qrbox: { width: 220, height: 220 },
+            aspectRatio: 1.0
+          },
+          onScanSuccess,
+          () => {} // Ignorar errores de cuadros sin QR
+        );
+
+        isScanning = true;
+        btnText.textContent = 'Detener Cámara';
+        if (cameras.length > 1) {
+          btnSwitch.classList.remove('hidden');
+        }
+      } catch (err) {
+        console.error(err);
+        alert('No se pudo acceder a la cámara. Verifica los permisos del navegador y que el sitio cargue con HTTPS.');
+      }
+    }
+
+    async function switchCamera() {
+      if (!isScanning || cameras.length < 2) return;
+      await html5QrCode.stop();
+      isScanning = false;
+      currentCameraIndex = (currentCameraIndex + 1) % cameras.length;
+      await toggleCamera();
+    }
+
+    function handleManualSubmit(e) {
+      e.preventDefault();
+      const input = document.getElementById('manual-input');
+      if (input.value.trim()) {
+        processTicket(input.value);
+        input.value = '';
+      }
+    }
+
+    function renderList() {
+      const container = document.getElementById('ticket-list');
+      const query = document.getElementById('search-input').value.trim().toLowerCase();
+
+      const filtered = query
+        ? scannedTickets.filter(item => item.ticket.toLowerCase().includes(query))
+        : scannedTickets;
+
+      if (filtered.length === 0) {
+        container.innerHTML = `<p class="text-center text-xs text-slate-500 py-6">${
+          scannedTickets.length === 0 ? 'Aún no hay boletos registrados.' : 'Sin coincidencias.'
+        }</p>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map((item, idx) => `
+        <div class="flex items-center justify-between bg-slate-800/70 border border-slate-700/60 rounded-xl px-3.5 py-2.5">
+          <div class="min-w-0 pr-2">
+            <p class="text-sm font-bold text-white truncate">Boleto #${escapeHTML(item.ticket)}</p>
+            <p class="text-[11px] text-slate-400">${item.date}</p>
+          </div>
+          <div class="text-right shrink-0">
+            <span class="inline-block bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-xs font-mono font-semibold px-2.5 py-0.5 rounded-lg">
+              ${item.time}
+            </span>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function escapeHTML(str) {
+      return str.replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    function exportCSV() {
+      if (scannedTickets.length === 0) {
+        alert('No hay registros para exportar.');
+        return;
+      }
+      const headers = ['Numero_Boleto,Hora_Escaneo,Fecha'];
+      const rows = scannedTickets.map(t => `"${t.ticket.replace(/"/g, '""')}","${t.time}","${t.date}"`);
+      const csvContent = "\uFEFF" + [headers, ...rows].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `boletos_escaneados_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function clearHistory() {
+      if (scannedTickets.length === 0) return;
+      if (confirm('¿Seguro que deseas borrar todo el historial de boletos escaneados?')) {
+        scannedTickets = [];
+        lastScannedCode = null;
+        saveTickets();
+        renderList();
+      }
+    }
+
+    // Inicializar estado al cargar
+    saveTickets();
+    renderList();
+  </script>
+</body>
+</html>
